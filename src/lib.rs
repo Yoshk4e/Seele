@@ -1,5 +1,6 @@
 #![feature(unboxed_closures, default_field_values, trait_alias)]
 
+mod client;
 pub mod engine;
 pub mod patches;
 pub mod util;
@@ -11,7 +12,12 @@ use windows::Win32::{
 };
 
 fn patcher() {
-    unsafe { Console::AllocConsole().unwrap_unchecked() };
+    // SAFETY: creating a console has no Rust memory preconditions, an existing console is harmless.
+    let _ = unsafe { Console::AllocConsole() };
+    if let Err(error) = client::validate() {
+        eprintln!("[seele] patching aborted: {error}");
+        return;
+    }
 
     let mut session = Session::new("seele");
     session.install(patches::http::HttpPatch);

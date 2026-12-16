@@ -15,7 +15,10 @@ pub struct UeLogPatch;
 impl Patch for UeLogPatch {
     fn install(&self, session: &mut Session) {
         let base = util::get_module_base(None);
-        session.attach(HookTarget::from_rva(base, 0x10D0C70), hook_ue_logf);
+        session.attach(
+            HookTarget::from_rva(base, crate::client::LOGF_RVA),
+            hook_ue_logf,
+        );
     }
 }
 

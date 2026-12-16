@@ -3,8 +3,7 @@ use crate::{
     util,
 };
 
-const SET_URL_RVA: usize = 0x17E6170;
-const FSTRING_ASSIGN_RVA: usize = 0x10103B0;
+use crate::client::{FSTRING_ASSIGN_RVA, SET_URL_RVA};
 
 #[repr(C)]
 struct FString {
@@ -51,7 +50,8 @@ fn hook_curl_set_url(ctx: &mut JmpContext) {
     };
 
     unsafe {
-        let assign: FStringAssign = std::mem::transmute(util::get_module_base(None) + FSTRING_ASSIGN_RVA);
+        let assign: FStringAssign =
+            std::mem::transmute(util::get_module_base(None) + FSTRING_ASSIGN_RVA);
         assign(f_string, &src);
     }
 }
