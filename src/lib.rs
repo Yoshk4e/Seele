@@ -18,6 +18,17 @@ fn patcher() {
         eprintln!("[seele] patching aborted: {error}");
         return;
     }
+    let directory = match util::module_directory("seele.dll") {
+        Ok(directory) => directory,
+        Err(error) => {
+            eprintln!("[seele] cannot locate public-key file: {error}");
+            return;
+        }
+    };
+    if let Err(error) = patches::sdk_crypto::install(&directory) {
+        eprintln!("[seele] SDK key patch failed: {error}");
+        return;
+    }
 
     let mut session = Session::new("seele");
     session.install(patches::http::HttpPatch);
