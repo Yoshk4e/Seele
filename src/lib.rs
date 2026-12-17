@@ -8,20 +8,16 @@ pub mod util;
 use engine::Session;
 use std::{thread, time::Duration};
 use windows::Win32::{
-    Foundation::HINSTANCE,
+    Foundation::{HINSTANCE, HMODULE},
     System::{Console, SystemServices::DLL_PROCESS_ATTACH},
 };
 
-const INITIALIZATION_DELAY: Duration = Duration::from_secs(5);
+const INITIALIZATION_DELAY: Duration = Duration::from_secs(10);
 
-fn patcher() {
+fn patcher(module: HMODULE) {
     // SAFETY: creating a console has no Rust memory preconditions, an existing console is harmless.
     let _ = unsafe { Console::AllocConsole() };
-    if let Err(error) = client::validate() {
-        eprintln!("[seele] patching aborted: {error}");
-        return;
-    }
-    let directory = match util::module_directory("seele.dll") {
+    let directory = match util::module_directory(module) {
         Ok(directory) => directory,
         Err(error) => {
             eprintln!("[seele] cannot locate public-key file: {error}");
@@ -42,13 +38,14 @@ fn patcher() {
 
 #[unsafe(no_mangle)]
 #[allow(non_snake_case)]
-unsafe extern "system" fn DllMain(_: HINSTANCE, call_reason: u32, _: *mut ()) -> bool {
+unsafe extern "system" fn DllMain(module: HINSTANCE, call_reason: u32, _: *mut ()) -> bool {
     if call_reason == DLL_PROCESS_ATTACH {
+        let module_address = module.0 as usize;
         let worker = thread::Builder::new()
             .name("seele-init".to_owned())
-            .spawn(|| {
+            .spawn(move || {
                 thread::sleep(INITIALIZATION_DELAY);
-                patcher();
+                patcher(HMODULE(module_address as *mut _));
             });
         if let Err(error) = worker {
             eprintln!("[seele] cannot start patcher thread: {error}");

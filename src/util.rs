@@ -2,7 +2,10 @@ use std::ffi::CString;
 use std::path::PathBuf;
 
 use windows::{
-    Win32::System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleA},
+    Win32::{
+        Foundation::HMODULE,
+        System::LibraryLoader::{GetModuleFileNameW, GetModuleHandleA},
+    },
     core::PSTR,
 };
 
@@ -17,15 +20,10 @@ pub fn get_module_base(name: Option<&str>) -> usize {
     }
 }
 
-pub fn module_directory(name: &str) -> Result<PathBuf, String> {
-    let name = CString::new(name).map_err(|error| error.to_string())?;
+pub fn module_directory(module: HMODULE) -> Result<PathBuf, String> {
     let mut buffer = vec![0u16; 32768];
-    // SAFETY: name stays alive for the call, and buffer is writable for its entire length.
-    let length = unsafe {
-        let module = GetModuleHandleA(PSTR::from_raw(name.as_ptr() as *mut _))
-            .map_err(|error| error.to_string())?;
-        GetModuleFileNameW(Some(module), &mut buffer)
-    } as usize;
+    // SAFETY: module comes from DLL_PROCESS_ATTACH, and buffer is writable for its entire length.
+    let length = unsafe { GetModuleFileNameW(Some(module), &mut buffer) } as usize;
     if length == 0 || length >= buffer.len() {
         return Err("failed to read DLL path".to_owned());
     }
