@@ -1,14 +1,13 @@
 use windows::Win32::System::Memory::{PAGE_PROTECTION_FLAGS, PAGE_READWRITE, VirtualProtect};
 
-use crate::util;
+use crate::{client, util};
 
 pub fn replace_string(rva: usize, expected: &str, replacement: &str) -> Result<(), String> {
     if replacement.len() > expected.len() || replacement.as_bytes().contains(&0) {
         return Err(format!("replacement does not fit string at RVA 0x{rva:X}"));
     }
     let address = util::get_module_base(None) + rva;
-    // SAFETY: callers supply string RVAs from the supported client
-    let current = unsafe { std::slice::from_raw_parts(address as *const u8, expected.len() + 1) };
+    let current = client::read(rva, expected.len() + 1)?;
     if current[..expected.len()] != *expected.as_bytes() || current[expected.len()] != 0 {
         return Err(format!("original string at RVA 0x{rva:X} does not match"));
     }
