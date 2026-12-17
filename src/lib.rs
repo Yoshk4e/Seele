@@ -12,7 +12,7 @@ use windows::Win32::{
     System::{Console, SystemServices::DLL_PROCESS_ATTACH},
 };
 
-const INITIALIZATION_DELAY: Duration = Duration::from_secs(3);
+const INITIALIZATION_DELAY: Duration = Duration::from_secs(5);
 
 fn patcher() {
     // SAFETY: creating a console has no Rust memory preconditions, an existing console is harmless.
