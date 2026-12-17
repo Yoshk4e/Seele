@@ -6,10 +6,13 @@ pub mod patches;
 pub mod util;
 
 use engine::Session;
+use std::{thread, time::Duration};
 use windows::Win32::{
     Foundation::HINSTANCE,
     System::{Console, SystemServices::DLL_PROCESS_ATTACH},
 };
+
+const INITIALIZATION_DELAY: Duration = Duration::from_secs(3);
 
 fn patcher() {
     // SAFETY: creating a console has no Rust memory preconditions, an existing console is harmless.
@@ -41,7 +44,16 @@ fn patcher() {
 #[allow(non_snake_case)]
 unsafe extern "system" fn DllMain(_: HINSTANCE, call_reason: u32, _: *mut ()) -> bool {
     if call_reason == DLL_PROCESS_ATTACH {
-        patcher();
+        let worker = thread::Builder::new()
+            .name("seele-init".to_owned())
+            .spawn(|| {
+                thread::sleep(INITIALIZATION_DELAY);
+                patcher();
+            });
+        if let Err(error) = worker {
+            eprintln!("[seele] cannot start patcher thread: {error}");
+            return false;
+        }
     }
 
     true
