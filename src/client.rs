@@ -1,10 +1,95 @@
+use std::sync::OnceLock;
 use windows::Win32::System::{Diagnostics::Debug::ReadProcessMemory, Threading::GetCurrentProcess};
 
 use crate::util;
 
-pub const SET_URL_RVA: usize = 0x1A9FB60;
-pub const FSTRING_ASSIGN_RVA: usize = 0x1293690;
-pub const LOGF_RVA: usize = 0x135B330;
+pub struct ClientProfile {
+    pub name: &'static str,
+    pub set_url_rva: usize,
+    pub fstring_assign_rva: usize,
+    pub fmemory_free_rva: Option<usize>,
+    pub cube_decrypt_rva: Option<usize>,
+    pub logf_rva: usize,
+    pub app_key_rva: usize,
+    pub localization_key_rva: usize,
+    pub compliance_key_wide_rva: Option<usize>,
+    pub sdk_bases: &'static [(usize, &'static str)],
+    pub proxy_enable_wide_rva: Option<usize>,
+    pub anti_switch_wide_rva: Option<usize>,
+}
+
+const GLOBAL_SDK_BASES: &[(usize, &str)] = &[
+    (0x9FF6038, "https://account-master-tp.happyelements.cn/"),
+    (0x9FE0560, "https://login.elementagames.com/v3/"),
+    (0x9FE0530, "https://loginapi.leyuansu.com/v3/"),
+    (0x9FF6280, "https://accounth5-tp.happyelements.cn/"),
+    (0x9FF62A8, "https://usercenter.elementagames.com/"),
+    (0x9FF62D0, "https://account.leyuansu.com/"),
+];
+
+const CN_1_0_0_41_SDK_BASES: &[(usize, &str)] = &[
+    (0x9FED378, "https://account-master-tp.happyelements.cn/"),
+    (0x9FD79B0, "https://login.elementagames.com/v3/"),
+    (0x9FD7980, "https://loginapi.leyuansu.com/v3/"),
+    (0x9FED5C0, "https://accounth5-tp.happyelements.cn/"),
+    (0x9FED5E8, "https://usercenter.elementagames.com/"),
+    (0x9FED610, "https://account.leyuansu.com/"),
+];
+
+pub const GLOBAL_PROFILE: ClientProfile = ClientProfile {
+    name: "global",
+    set_url_rva: 0x1A9FB60,
+    fstring_assign_rva: 0x1293690,
+    fmemory_free_rva: None,
+    cube_decrypt_rva: None,
+    logf_rva: 0x135B330,
+    app_key_rva: 0x9FDE8E0,
+    localization_key_rva: 0x9FFCEA0,
+    compliance_key_wide_rva: None,
+    sdk_bases: GLOBAL_SDK_BASES,
+    proxy_enable_wide_rva: None,
+    anti_switch_wide_rva: None,
+};
+
+pub const CN_1_0_0_41_PROFILE: ClientProfile = ClientProfile {
+    name: "cn-1.0.0.41",
+    set_url_rva: 0x1A9F6E0,
+    fstring_assign_rva: 0x12935D0,
+    fmemory_free_rva: Some(0x12ED7B0),
+    cube_decrypt_rva: Some(0x48AA790),
+    logf_rva: 0x135B140,
+    app_key_rva: 0x9FD5D30,
+    localization_key_rva: 0x9FF4170,
+    compliance_key_wide_rva: Some(0x9FFE770),
+    sdk_bases: CN_1_0_0_41_SDK_BASES,
+    proxy_enable_wide_rva: Some(0x9FF2818),
+    anti_switch_wide_rva: Some(0x9FEFB28),
+};
+
+const ALL_PROFILES: &[&ClientProfile] = &[&GLOBAL_PROFILE, &CN_1_0_0_41_PROFILE];
+
+static ACTIVE_PROFILE: OnceLock<&'static ClientProfile> = OnceLock::new();
+
+pub fn detect_profile(expected_app_key: &str) -> Option<&'static ClientProfile> {
+    let expected = expected_app_key.as_bytes();
+    for &profile in ALL_PROFILES {
+        if let Ok(bytes) = read(profile.app_key_rva, expected.len() + 1)
+            && bytes[..expected.len()] == *expected
+            && bytes[expected.len()] == 0
+        {
+            return Some(profile);
+        }
+    }
+    None
+}
+
+pub fn set_active_profile(profile: &'static ClientProfile) {
+    let _ = ACTIVE_PROFILE.set(profile);
+}
+
+pub fn active_profile() -> &'static ClientProfile {
+    ACTIVE_PROFILE.get().copied().unwrap_or(&GLOBAL_PROFILE)
+}
 
 const DOS_PE_OFFSET: usize = 0x3C;
 const PE_IMAGE_SIZE_OFFSET: usize = 0x50;
